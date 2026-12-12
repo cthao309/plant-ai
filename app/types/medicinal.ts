@@ -5,6 +5,18 @@ export type HistoricalMedicinalUse = {
   sourceUrl: string;
 };
 
+export type HistoricalUse = {
+  use: string;
+  description: string;
+  cultures: string[];
+  publicationIds: string[];
+};
+
+export type HistoricalAIResponse = {
+  status: "documented" | "insufficient_information";
+  historicalUses: HistoricalUse[];
+};
+
 export type MedicinalInfo = {
   status: "documented" | "traditional" | "unknown";
   uses: string[];
