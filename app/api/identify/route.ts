@@ -15,38 +15,39 @@ export async function POST(request: Request) {
   const image = formData.get("image");
 
   // 2. Validate the image
-  if(!(image instanceof File)) {
+  if (!(image instanceof File)) {
     return Response.json(
       {
         message: "No image received",
       },
       {
         status: 400,
-      }
+      },
     );
   }
 
-  if(!image.type.startsWith("image/")) {
+  if (!image.type.startsWith("image/")) {
     return Response.json(
       {
-        message: "Uploaded file must be an image" },
+        message: "Uploaded file must be an image",
+      },
       {
-        status: 400
-      }
-      );
+        status: 400,
+      },
+    );
   }
 
   // 3. Read our PlantNet API key from environment variables
   const apiKey = process.env.PLANETNET_API_KEY;
 
-  if(!apiKey) {
+  if (!apiKey) {
     return Response.json(
       {
-        message: "Plant identification service is not configured."
+        message: "Plant identification service is not configured.",
       },
       {
-        status: 500
-      }
+        status: 500,
+      },
     );
   }
 
@@ -61,13 +62,13 @@ export async function POST(request: Request) {
       {
         method: "POST",
         body: plantnetFormData,
-      }
+      },
     );
 
     if (!response.ok) {
       return Response.json(
         { message: "Plant identification failed. Please try again." },
-        { status: 502 }
+        { status: 502 },
       );
     }
 
@@ -81,12 +82,22 @@ export async function POST(request: Request) {
       });
     }
 
-    const plantName =
-      bestMatch.species.commonNames?.[0] ||
-      bestMatch.species.scientificNameWithoutAuthor;
+    const scientificName = bestMatch.species.scientificNameWithoutAuthor;
 
-    const scientificName =
-      bestMatch.species.scientificNameWithoutAuthor;
+    const rawCommonNames: unknown = bestMatch.species.commonNames;
+
+    const commonNames: string[] = Array.isArray(rawCommonNames)
+      ? [
+          ...new Set(
+            rawCommonNames
+              .filter((name): name is string => typeof name === "string")
+              .map((name) => name.trim().replace(/\s+/g, " "))
+              .filter(Boolean),
+          ),
+        ]
+      : [];
+
+    const plantName = commonNames[0] || scientificName;
 
     let edibleData = null;
     let edibleApiFailed = false;
@@ -98,18 +109,20 @@ export async function POST(request: Request) {
       console.error("Edibility lookup failed: ", error);
     }
 
-    const relatedVarieties = edibleData?.results?.filter(
-      (plant: EdiblePlantRecord) =>
+    const relatedVarieties =
+      edibleData?.results?.filter((plant: EdiblePlantRecord) =>
         plant.scientific_name
           .trim()
           .toLowerCase()
-          .startsWith(scientificName.trim().toLowerCase() + " var.")
-    ) ?? [];
+          .startsWith(scientificName.trim().toLowerCase() + " var."),
+      ) ?? [];
 
-    const hasExactMatch = edibleData?.results?.some(
-      (plant: EdiblePlantRecord) =>
-        plant.scientific_name.trim().toLowerCase() === scientificName.trim().toLowerCase()
-    ) ?? false;
+    const hasExactMatch =
+      edibleData?.results?.some(
+        (plant: EdiblePlantRecord) =>
+          plant.scientific_name.trim().toLowerCase() ===
+          scientificName.trim().toLowerCase(),
+      ) ?? false;
 
     const matchType: PlantMatchType = edibleApiFailed
       ? "unavailable"
@@ -130,10 +143,11 @@ export async function POST(request: Request) {
               .filter(Boolean)
           : [],
         sourceUrl: plant.url,
-      })
+      }),
     );
 
-    const family = bestMatch.species.family?.scientificNameWithoutAuthor?? "Unknown";
+    const family =
+      bestMatch.species.family?.scientificNameWithoutAuthor ?? "Unknown";
 
     const confidence = (bestMatch.score * 100).toFixed(1);
 
@@ -142,7 +156,7 @@ export async function POST(request: Request) {
       edibleParts: [],
       culinaryUses: [],
       precautions: [
-        "Edibility has not been verified. Do not consume this plant without proper identification and expert advice."
+        "Edibility has not been verified. Do not consume this plant without proper identification and expert advice.",
       ],
       sourceUrl: null,
     };
@@ -163,12 +177,10 @@ export async function POST(request: Request) {
       toxicityInfo,
       medicinalInfo,
     });
-
   } catch (error) {
-      return Response.json(
-        { message: "Unable to complete plant identification. Error: " + error },
-        { status: 502 }
-      );
-    }
-
+    return Response.json(
+      { message: "Unable to complete plant identification. Error: " + error },
+      { status: 502 },
+    );
+  }
 }

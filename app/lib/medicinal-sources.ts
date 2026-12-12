@@ -1,6 +1,6 @@
 import "server-only";
 
-import {XMLParser} from "fast-xml-parser";
+import { XMLParser } from "fast-xml-parser";
 
 export type MedicinalSource = {
   title: string;
@@ -15,10 +15,55 @@ type PubMedSearchResponse = {
   };
 };
 
+type XMLNode = Record<string, unknown>;
+
+function getXMLChildren(nodes: XMLNode[], tagName: string): XMLNode[] {
+  return nodes.flatMap((node) => {
+    const children = node[tagName];
+
+    return Array.isArray(children) ? (children as XMLNode[]) : [];
+  });
+}
+
+function extractXMLText(nodes: XMLNode[]): string {
+  return nodes
+    .map((node) =>
+      Object.entries(node)
+        .map(([key, value]) => {
+          if (key === "#text") {
+            return typeof value === "string" ? value : "";
+          }
+
+          // Ignore attributes and XML comments.
+          if (key === ":@" || key === "#comment") {
+            return "";
+          }
+
+          if (Array.isArray(value)) {
+            return extractXMLText(value as XMLNode[]);
+          }
+
+          return "";
+        })
+        .join(""),
+    )
+    .join("");
+}
+
 export async function searchMedicinalSources(
-  scientificName: string
+  scientificName: string,
 ): Promise<MedicinalSource[]> {
-  const query = `"${scientificName}" AND (ethnobotany OR traditional medicine OR medicinal uses)`;
+  const query = `"${scientificName}"[Title/Abstract] AND (
+    "ethnobotany"[Title/Abstract] OR
+    "ethnobotanical"[Title/Abstract] OR
+    "ethnomedicine"[Title/Abstract] OR
+    "traditional medicine"[Title/Abstract] OR
+    "traditional use"[Title/Abstract] OR
+    "traditional uses"[Title/Abstract] OR
+    "folk medicine"[Title/Abstract] OR
+    "historical use"[Title/Abstract] OR
+    "medicinal uses"[Title/Abstract]
+  )`;
 
   const params = new URLSearchParams({
     db: "pubmed",
@@ -31,7 +76,7 @@ export async function searchMedicinalSources(
     `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?${params.toString()}`,
     {
       cache: "no-store",
-    }
+    },
   );
 
   if (!response.ok) {
@@ -71,7 +116,7 @@ export async function searchMedicinalSources(
 }
 
 export async function fetchMedicinalAbstract(
-  publicationId: string
+  publicationId: string,
 ): Promise<{ title: string; abstract: string }> {
   if (!/^\d+$/.test(publicationId)) {
     throw new Error("Invalid PubMed publication ID.");
@@ -85,53 +130,65 @@ export async function fetchMedicinalAbstract(
 
   const response = await fetch(
     `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?${params.toString()}`,
-    { cache: "no-store" }
+    { cache: "no-store" },
   );
 
   if (!response.ok) {
     throw new Error(
-      `Unable to retrieve PubMed publication. HTTP ${response.status}`
+      `Unable to retrieve PubMed publication. HTTP ${response.status}`,
     );
   }
 
   const xml = await response.text();
 
+  return parseMedicinalArticleXml(xml);
+}
+
+export function parseMedicinalArticleXml(xml: string): {
+  title: string;
+  abstract: string;
+} {
   const parser = new XMLParser({
+    preserveOrder: true,
     ignoreAttributes: false,
     removeNSPrefix: true,
     textNodeName: "#text",
+    trimValues: false,
+    parseTagValue: false,
+    processEntities: true,
+    htmlEntities: true,
   });
 
-  const data = parser.parse(xml);
+  const data: XMLNode[] = parser.parse(xml);
 
-  const article =
-    data?.PubmedArticleSet?.PubmedArticle?.MedlineCitation?.Article;
+  const articleSet = getXMLChildren(data, "PubmedArticleSet");
 
-  if (!article) {
+  const pubmedArticle = getXMLChildren(articleSet, "PubmedArticle");
+
+  const medlineCitation = getXMLChildren(pubmedArticle, "MedlineCitation");
+
+  const article = getXMLChildren(medlineCitation, "Article");
+
+  if (article.length === 0) {
     throw new Error("PubMed publication data is missing.");
   }
 
-  // Convert XML text nodes into readable strings.
-  const toText = (value: unknown): string => {
-    if (typeof value === "string") return value;
-    if (typeof value === "number") return String(value);
+  const title = extractXMLText(getXMLChildren(article, "ArticleTitle")).trim();
 
-    if (Array.isArray(value)) {
-      return value.map(toText).filter(Boolean).join(" ");
-    }
+  const abstractNodes = getXMLChildren(article, "Abstract");
 
-    if (value && typeof value === "object") {
-      const node = value as Record<string, unknown>;
-      return toText(node["#text"]);
-    }
+  const abstract = abstractNodes
+    .flatMap((node) => {
+      const section = node["AbstractText"];
 
-    return "";
-  };
+      if (!Array.isArray(section)) {
+        return [];
+      }
 
-  const title = toText(article.ArticleTitle);
-
-  const abstractSections = article.Abstract?.AbstractText;
-  const abstract = toText(abstractSections);
+      return [extractXMLText(section as XMLNode[]).trim()];
+    })
+    .filter(Boolean)
+    .join(" ");
 
   return { title, abstract };
 }
