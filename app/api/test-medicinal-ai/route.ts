@@ -6,7 +6,7 @@ import {
 } from "@/app/lib/medicinal-ai";
 
 import type { HistoricalAIResponse } from "@/app/types/medicinal";
-import type { ScoredMedicinalSource } from "@/app/lib/medicinal-relevance";
+import type { MedicinalSource } from "@/app/lib/medicinal-sources";
 
 type TestResult = {
   name: string;
@@ -61,13 +61,12 @@ export async function GET() {
     historicalUses: [],
   };
 
-  const sources: ScoredMedicinalSource[] = [
+  const sources: MedicinalSource[] = [
     {
       publicationId: "2001",
       title: "Synthetic historical research",
       abstract: "Synthetic publication for testing.",
       url: "https://pubmed.ncbi.nlm.nih.gov/2001/",
-      relevanceScore: 12,
     },
   ];
 

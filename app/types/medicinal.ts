@@ -17,6 +17,25 @@ export type HistoricalAIResponse = {
   historicalUses: HistoricalUse[];
 };
 
+export type UnverifiedHistoricalUse = {
+  use: string;
+  description: string;
+  cultures: string[];
+};
+
+export type HybridHistoricalAIResponse = {
+  status: "documented" | "unverified_only" | "insufficient_information";
+  historicalUses: HistoricalUse[];
+  additionalUses: UnverifiedHistoricalUse[];
+};
+
+export type MedicinalSafetyContext = "restricted" | "unrestricted" | "unknown";
+
+export type SafeHybridHistoricalResponse =
+  HybridHistoricalAIResponse & {
+    safetyWarning: string;
+  };
+
 export type MedicinalInfo = {
   status: "documented" | "traditional" | "unknown";
   uses: string[];

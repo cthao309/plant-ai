@@ -1,15 +1,28 @@
 import "server-only";
 
 import { generateAIResponse } from "@/app/lib/ai-provider";
-import { buildHistoricalPrompt } from "@/app/lib/medicinal-prompt";
 
-import type { ScoredMedicinalSource } from "@/app/lib/medicinal-relevance";
-import type { HistoricalAIResponse } from "@/app/types/medicinal";
+import {
+  buildHistoricalPrompt,
+  buildHybridHistoricalPrompt,
+} from "@/app/lib/medicinal-prompt";
+
+import type { MedicinalSource } from "@/app/lib/medicinal-sources";
+
+import type {
+  HistoricalAIResponse,
+  HybridHistoricalAIResponse,
+  MedicinalSafetyContext,
+} from "@/app/types/medicinal";
 
 type HistoricalAIInput = {
   scientificName: string;
   commonNames: readonly string[];
-  sources: readonly ScoredMedicinalSource[];
+  sources: readonly MedicinalSource[];
+};
+
+type HybridHistoricalAIInput = HistoricalAIInput & {
+  safetyContext: MedicinalSafetyContext;
 };
 
 /**
@@ -43,7 +56,7 @@ export function parseHistoricalAIResponse(response: string): unknown {
 
 /**
  * Generates a historical plant response using the
- * supplied ranked publications.
+ * supplied retrieved publications.
  *
  * Non-empty AI responses require runtime validation
  * before being returned to the frontend.
@@ -62,6 +75,37 @@ export async function generateHistoricalAIResponse(
   }
 
   const prompt = buildHistoricalPrompt(input);
+
+  const rawResponse = await generateResponse(prompt);
+
+  return parseHistoricalAIResponse(rawResponse);
+}
+
+/**
+ * Generates documented and possible traditional plant uses
+ * using retrieved publications and AI general knowledge.
+ *
+ * Additional unverified uses are permitted only when the
+ * medicinal safety context is unrestricted.
+ *
+ * All generated responses require runtime validation
+ * and safety enforcement before reaching the frontend.
+ */
+export async function generateHybridHistoricalAIResponse(
+  input: HybridHistoricalAIInput,
+  generateResponse: (prompt: string) => Promise<string> = generateAIResponse,
+): Promise<unknown> {
+  if (input.sources.length === 0 && input.safetyContext !== "unrestricted") {
+    const response: HybridHistoricalAIResponse = {
+      status: "insufficient_information",
+      historicalUses: [],
+      additionalUses: [],
+    };
+
+    return response;
+  }
+
+  const prompt = buildHybridHistoricalPrompt(input);
 
   const rawResponse = await generateResponse(prompt);
 
