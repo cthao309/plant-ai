@@ -422,62 +422,220 @@ export default function Home() {
           )}
 
           {activeCategory === "medicinal" && plantInfo && (
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold">
-                Medicinal Information
-              </h3>
+            <div className="space-y-5">
+              <div>
+                <h3 className="text-lg font-semibold">
+                  Historical Medicinal Information
+                </h3>
 
-              <p className="text-sm">
-                Status: {plantInfo.medicinal.status}
-              </p>
+                <p className="mt-2 text-sm text-gray-600">
+                  Historical and cultural uses of{" "}
+                  <em>{plantInfo.scientificName}</em>.
+                </p>
+              </div>
 
-              {plantInfo.medicinal.uses.length > 0 && (
-                <div>
-                  <h4 className="font-semibold">Traditional Uses</h4>
-                  <ul className="list-disc pl-5">
-                    {plantInfo.medicinal.uses.map((use, index) => (
-                      <li key={index}>{use}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              {(() => {
+                const research =
+                  plantInfo.medicinal?.historicalResearch;
 
-              {plantInfo.medicinal.evidence.length > 0 && (
-                <div>
-                  <h4 className="font-semibold">Scientific Evidence</h4>
-                  <ul className="list-disc pl-5">
-                    {plantInfo.medicinal.evidence.map((item, index) => (
-                      <li key={index}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+                if (!research) {
+                  return (
+                    <div className="rounded-lg border border-gray-200 bg-white p-4 text-sm">
+                      Historical medicinal information is currently
+                      unavailable. Please try identifying the plant again.
+                    </div>
+                  );
+                }
 
-              {plantInfo.medicinal.risks.length > 0 && (
-                <div>
-                  <h4 className="font-semibold">Risks and Precautions</h4>
-                  <ul className="list-disc pl-5">
-                    {plantInfo.medicinal.risks.map((risk, index) => (
-                      <li key={index}>{risk}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+                return (
+                  <>
+                    <div
+                      className={`rounded-lg border p-4 text-sm ${
+                        research.safetyContext === "restricted"
+                          ? "border-red-300 bg-red-50 text-red-800"
+                          : "border-yellow-300 bg-yellow-50 text-yellow-900"
+                      }`}
+                    >
+                      <p className="font-semibold">
+                        Medicinal Safety Warning
+                      </p>
 
-              {plantInfo.medicinal.sourceUrl && (
-                <a
-                  href={plantInfo.medicinal.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-blue-600 underline"
-                >
-                  View Medicinal Source
-                </a>
-              )}
+                      <p className="mt-2">
+                        {research.safetyWarning}
+                      </p>
+                    </div>
 
-              <p className="text-sm text-gray-500">
-                Medicinal information is for educational purposes only.
-                Traditional uses do not establish safety or effectiveness.
+                    <p className="text-sm">
+                      <strong>Research Status:</strong>{" "}
+                      {research.status === "documented"
+                        ? "Publication-linked historical information found"
+                        : research.status === "unverified_only"
+                          ? "Unverified historical information only"
+                          : research.status === "insufficient_information"
+                            ? "Insufficient historical information"
+                            : "Temporarily unavailable"}
+                    </p>
+
+                    {research.status === "unavailable" && (
+                      <div className="rounded-lg border border-gray-200 bg-white p-4 text-sm">
+                        Medicinal research could not be completed at this
+                        time. Please try again later. Other plant
+                        information remains available.
+                      </div>
+                    )}
+
+                    {research.status === "insufficient_information" && (
+                      <div className="rounded-lg border border-gray-200 bg-white p-4 text-sm">
+                        Insufficient historical medicinal information
+                        was found in the available research. This does
+                        not mean that historical uses do not exist.
+                      </div>
+                    )}
+
+                    {research.historicalUses.length > 0 && (
+                      <div className="space-y-3">
+                        <h4 className="font-semibold">
+                          Documented Historical Uses
+                        </h4>
+
+                        <p className="text-sm text-gray-600">
+                          AI-generated historical summaries linked to
+                          retrieved publications. These summaries have
+                          not been independently verified.
+                        </p>
+
+                        {research.historicalUses.map((item, index) => (
+                          <article
+                            key={`${item.use}-${index}`}
+                            className="space-y-3 rounded-lg border border-gray-200 bg-white p-4"
+                          >
+                            <h5 className="font-semibold text-gray-900">
+                              {item.use}
+                            </h5>
+
+                            <p className="text-sm leading-relaxed">
+                              {item.description}
+                            </p>
+
+                            {research.safetyContext !== "restricted" && (
+                              <div>
+                                <p className="text-sm font-medium">
+                                  Associated Cultures and Traditions
+                                </p>
+
+                                {item.cultures.length > 0 ? (
+                                  <div className="mt-2 flex flex-wrap gap-2">
+                                    {item.cultures.map((culture) => (
+                                      <span
+                                        key={culture}
+                                        className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-700"
+                                      >
+                                        {culture}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <p className="mt-1 text-sm text-gray-500">
+                                    Not documented in the retrieved
+                                    publications.
+                                  </p>
+                                )}
+                              </div>
+                            )}
+
+                            {item.references.length > 0 && (
+                              <div className="space-y-2 border-t border-gray-200 pt-3">
+                                <p className="text-sm font-semibold">
+                                  References
+                                </p>
+
+                                {item.references.map((reference) => (
+                                  <div
+                                    key={reference.publicationId}
+                                    className="space-y-1"
+                                  >
+                                    <a
+                                      href={`https://pubmed.ncbi.nlm.nih.gov/${reference.publicationId}/`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="break-words text-sm text-blue-700 underline hover:text-blue-900"
+                                    >
+                                      {reference.title}
+                                    </a>
+
+                                    <p className="text-xs text-gray-500">
+                                      PubMed · PMID:{" "}
+                                      {reference.publicationId}
+                                    </p>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </article>
+                        ))}
+                      </div>
+                    )}
+
+                    {research.safetyContext === "unrestricted" &&
+                      research.additionalUses.length > 0 && (
+                        <div className="space-y-3 border-t border-gray-200 pt-4">
+                          <h4 className="font-semibold">
+                            Additional Possible Historical Uses
+                          </h4>
+
+                          <div className="rounded-lg border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-900">
+                            <p className="font-semibold">
+                              Unverified Information
+                            </p>
+
+                            <p className="mt-2">
+                              Gemini identifies this as a possible
+                              traditional use. However, no supporting
+                              citation was found in the retrieved
+                              publications, and this information has
+                              not been independently verified.
+                            </p>
+                          </div>
+
+                          {research.additionalUses.map((item, index) => (
+                            <article
+                              key={`${item.use}-${index}`}
+                              className="space-y-3 rounded-lg border border-gray-200 bg-white p-4"
+                            >
+                              <h5 className="font-semibold">
+                                {item.use}
+                              </h5>
+
+                              <p className="text-sm leading-relaxed">
+                                {item.description}
+                              </p>
+
+                              {item.cultures.length > 0 && (
+                                <div>
+                                  <p className="text-sm font-medium">
+                                    Possible Cultural Associations
+                                    (Unverified)
+                                  </p>
+
+                                  <p className="mt-1 text-sm text-gray-600">
+                                    {item.cultures.join(", ")}
+                                  </p>
+                                </div>
+                              )}
+                            </article>
+                          ))}
+                        </div>
+                      )}
+                  </>
+                );
+              })()}
+
+              <p className="border-t border-gray-200 pt-3 text-sm text-gray-500">
+                Medicinal information is for educational purposes only
+                and is not medical advice. Historical uses do not
+                establish safety or medical effectiveness.
+                Do not use a plant medicinally based solely on
+                this identification.
               </p>
             </div>
           )}
