@@ -36,7 +36,28 @@ export type SafeHybridHistoricalResponse =
     safetyWarning: string;
   };
 
+export type MedicinalReference = {
+  publicationId: string;
+  title: string;
+  url: string;
+};
+
+export type ResolvedHistoricalUse = HistoricalUse & {
+  references: MedicinalReference[];
+};
+
+export type MedicinalResearchInfo = {
+  status:
+    | HybridHistoricalAIResponse["status"]
+    | "unavailable";
+  historicalUses: ResolvedHistoricalUse[];
+  additionalUses: UnverifiedHistoricalUse[];
+  safetyContext: MedicinalSafetyContext;
+  safetyWarning: string;
+};
+
 export type MedicinalInfo = {
+  historicalResearch?: MedicinalResearchInfo;
   status: "documented" | "traditional" | "unknown";
   uses: string[];
   evidence: string[];

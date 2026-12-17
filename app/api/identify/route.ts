@@ -6,7 +6,8 @@ import type {
 
 import { searchEdiblePlant } from "@/app/lib/edibility";
 import { getPlantToxicity } from "@/app/lib/toxicity";
-import { getPlantMedicinalInfo } from "@/app/lib/medicinal";
+import { getPlantMedicinalResearch } from "@/app/lib/medicinal";
+import type { MedicinalInfo } from "@/app/types/medicinal";
 
 export async function POST(request: Request) {
   // 1. Receive the image from our frontend
@@ -163,7 +164,23 @@ export async function POST(request: Request) {
 
     const toxicityInfo = getPlantToxicity(scientificName);
 
-    const medicinalInfo = getPlantMedicinalInfo(scientificName);
+    const historicalResearch = await getPlantMedicinalResearch(
+      scientificName,
+      commonNames,
+      toxicityInfo,
+    );
+
+    const medicinalInfo: MedicinalInfo = {
+      status:
+        historicalResearch.status === "documented"
+          ? "documented"
+          : "unknown",
+      uses: [],
+      evidence: [],
+      risks: [historicalResearch.safetyWarning],
+      sourceUrl: null,
+      historicalResearch,
+    };
 
     return Response.json({
       message: `${plantName} — ${confidence}% confidence`,

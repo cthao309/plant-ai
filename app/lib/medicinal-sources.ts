@@ -76,6 +76,7 @@ export async function searchMedicinalSources(
     `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?${params.toString()}`,
     {
       cache: "no-store",
+      signal: AbortSignal.timeout(5000),
     },
   );
 
@@ -130,7 +131,10 @@ export async function fetchMedicinalAbstract(
 
   const response = await fetch(
     `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?${params.toString()}`,
-    { cache: "no-store" },
+    {
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    },
   );
 
   if (!response.ok) {
