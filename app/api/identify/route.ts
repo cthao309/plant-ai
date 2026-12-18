@@ -9,6 +9,8 @@ import { getPlantToxicity } from "@/app/lib/toxicity";
 import { getPlantMedicinalResearch } from "@/app/lib/medicinal";
 import type { MedicinalInfo } from "@/app/types/medicinal";
 
+export const maxDuration = 60; // seconds
+
 export async function POST(request: Request) {
   // 1. Receive the image from our frontend
   const formData = await request.formData();
@@ -172,9 +174,7 @@ export async function POST(request: Request) {
 
     const medicinalInfo: MedicinalInfo = {
       status:
-        historicalResearch.status === "documented"
-          ? "documented"
-          : "unknown",
+        historicalResearch.status === "documented" ? "documented" : "unknown",
       uses: [],
       evidence: [],
       risks: [historicalResearch.safetyWarning],
